@@ -130,7 +130,7 @@ function createCard(item, showProgress = false) {
   const inList = item.inList || false;
   card.innerHTML = `
     <div class="card-inner">
-      <img class="card-img" src="${item.img}" alt="${item.title}" loading="lazy" onerror="this.src='https://via.placeholder.com/180x270/1f1f1f/e50914?text=${encodeURIComponent(item.title)}'"/>
+      <img class="card-img" src="${item.img}" alt="${item.title}" loading="lazy" onerror="this.src='https://placehold.co/180x270/1f1f1f/e50914?text=${encodeURIComponent(item.title)}'"/>
       <div class="card-rating">★ ${item.rating}</div>
       ${progressHTML}
       <div class="card-overlay">
