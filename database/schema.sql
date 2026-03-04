@@ -1,0 +1,124 @@
+-- ╔══════════════════════════════════════════════════════════════╗
+-- ║          NETFLUX — Full Database Schema + Seed Data          ║
+-- ║  Engine: MySQL 8+  |  Charset: utf8mb4                       ║
+-- ╚══════════════════════════════════════════════════════════════╝
+
+CREATE DATABASE IF NOT EXISTS netflux CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE netflux;
+
+-- ─────────────────────────────────────────────
+--  USERS
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS users (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    email           VARCHAR(255) NOT NULL UNIQUE,
+    password_hash   VARCHAR(255) NOT NULL,
+    full_name       VARCHAR(100) NOT NULL,
+    plan            ENUM('basic','standard','premium') NOT NULL DEFAULT 'standard',
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_email (email)
+) ENGINE=InnoDB;
+
+-- ─────────────────────────────────────────────
+--  PROFILES  (up to 5 per user, like real Netflix)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS profiles (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT UNSIGNED NOT NULL,
+    name        VARCHAR(50)  NOT NULL,
+    avatar_seed VARCHAR(50)  NOT NULL DEFAULT 'default',
+    is_kids     TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user (user_id)
+) ENGINE=InnoDB;
+
+-- ─────────────────────────────────────────────
+--  MOVIES / SHOWS CATALOG
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS movies (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    title       VARCHAR(200) NOT NULL,
+    year        SMALLINT     NOT NULL,
+    genre       VARCHAR(100) NOT NULL,
+    rating      DECIMAL(3,1) NOT NULL DEFAULT 0.0,
+    seasons     VARCHAR(50)  NOT NULL DEFAULT '',   -- e.g. "4 Seasons" or "1h 54m"
+    description TEXT         NOT NULL,
+    poster_url  VARCHAR(500) NOT NULL,
+    type        ENUM('movie','series') NOT NULL DEFAULT 'series',
+    category    VARCHAR(50)  NOT NULL DEFAULT 'trending', -- trending|continue|picks|awards
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_category (category),
+    FULLTEXT idx_search (title, genre, description)
+) ENGINE=InnoDB;
+
+-- ─────────────────────────────────────────────
+--  WATCHLIST  (My List)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS watchlist (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    profile_id  INT UNSIGNED NOT NULL,
+    movie_id    INT UNSIGNED NOT NULL,
+    added_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_profile_movie (profile_id, movie_id),
+    FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE,
+    FOREIGN KEY (movie_id)   REFERENCES movies(id)   ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ─────────────────────────────────────────────
+--  WATCH HISTORY  (Continue Watching)
+-- ─────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS watch_history (
+    id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    profile_id   INT UNSIGNED NOT NULL,
+    movie_id     INT UNSIGNED NOT NULL,
+    progress_pct TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- 0–100
+    last_watched TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_profile_movie (profile_id, movie_id),
+    FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE,
+    FOREIGN KEY (movie_id)   REFERENCES movies(id)   ON DELETE CASCADE,
+    INDEX idx_last_watched (profile_id, last_watched DESC)
+) ENGINE=InnoDB;
+
+-- ══════════════════════════════════════════════
+--  SEED DATA
+-- ══════════════════════════════════════════════
+
+INSERT INTO movies (title, year, genre, rating, seasons, description, poster_url, type, category) VALUES
+
+-- ── TRENDING ──
+('Stranger Things',       2016, 'Sci-Fi · Thriller',    8.7, '4 Seasons',  'When a boy vanishes, a small town uncovers a mystery involving secret experiments and terrifying supernatural forces.',                                         'https://image.tmdb.org/t/p/w300/x2LSRK2Cm7MZhjluni1msVJ3wDh.jpg', 'series', 'trending'),
+('Breaking Bad',          2008, 'Crime · Drama',         9.5, '5 Seasons',  'A chemistry teacher diagnosed with cancer turns to a life of crime, producing and selling methamphetamine.',                                                    'https://image.tmdb.org/t/p/w300/ggFHVNu6YYI5L9pCfOacjizRGt.jpg',  'series', 'trending'),
+('The Crown',             2016, 'Historical · Drama',    8.6, '6 Seasons',  'Follows the political rivalries and romance of Queen Elizabeth II\'s reign.',                                                                                   'https://image.tmdb.org/t/p/w300/1M876KPjulVwppEpldhdc8V4o68.jpg', 'series', 'trending'),
+('Money Heist',           2017, 'Thriller · Crime',      8.2, '5 Parts',    'A mysterious criminal known as The Professor recruits a band of thieves to carry out an elaborate heist.',                                                      'https://image.tmdb.org/t/p/w300/reEMJA1uzscCbkpeRJeTT2bjqUp.jpg', 'series', 'trending'),
+('Dark',                  2017, 'Mystery · Sci-Fi',      8.8, '3 Seasons',  'A family saga with a supernatural twist, set in a German town where four families struggle with a child disappearance.',                                       'https://image.tmdb.org/t/p/w300/apbrbWs8M9lyOpJYU5WXrpFbk1Z.jpg', 'series', 'trending'),
+('Ozark',                 2017, 'Crime · Thriller',      8.4, '4 Seasons',  'A financial advisor drags his family from Chicago to Missouri to launder money for a Mexican drug lord.',                                                       'https://image.tmdb.org/t/p/w300/pCGyPVrI9Fzc6rniTsZa5nRVoaI.jpg', 'series', 'trending'),
+('Squid Game',            2021, 'Thriller · Drama',      8.0, '2 Seasons',  'Hundreds of cash-strapped players accept a strange invitation to compete in children\'s games for a massive prize.',                                           'https://image.tmdb.org/t/p/w300/dDlEmu3EZ0Pgg93K2SVNLCjCSvE.jpg', 'series', 'trending'),
+('The Witcher',           2019, 'Fantasy · Adventure',   8.2, '3 Seasons',  'Geralt of Rivia, a mutated monster-hunter for hire, journeys toward his destiny in a turbulent world.',                                                         'https://image.tmdb.org/t/p/w300/cZ0d3rtvXPVvuiX22sP79K3Hmjz.jpg', 'series', 'trending'),
+('Wednesday',             2022, 'Comedy · Horror',       8.1, '2 Seasons',  'Wednesday Addams is sent to Nevermore Academy, where she attempts to solve a supernatural mystery.',                                                             'https://image.tmdb.org/t/p/w300/9PFonBhy4cQy7Jz20NpMygczOkv.jpg', 'series', 'trending'),
+('Narcos',                2015, 'Crime · Biography',     8.8, '3 Seasons',  'A chronicled look at the criminal exploits of Colombian drug lord Pablo Escobar.',                                                                              'https://image.tmdb.org/t/p/w300/rTmal9fDbwh5F0waol2hq35U4ah.jpg', 'series', 'trending'),
+
+-- ── TOP PICKS ──
+('The Queen\'s Gambit',   2020, 'Drama',                 8.6, 'Limited',    'An orphaned chess prodigy struggles with addiction while becoming a grandmaster.',                                                                              'https://image.tmdb.org/t/p/w300/zU0htwkhNvBQdVSIKB9s6hgVeFK.jpg', 'series', 'picks'),
+('House of Cards',        2013, 'Political · Drama',     8.7, '6 Seasons',  'Ruthless politician Frank Underwood climbs his way to power in Washington D.C.',                                                                               'https://image.tmdb.org/t/p/w300/hKWxWjFwnMvkWQawbhvC0Y7ygQ8.jpg', 'series', 'picks'),
+('Bridgerton',            2020, 'Romance · Period',      7.3, '3 Seasons',  'Navigating the high society of Regency-era London, eight siblings each search for love.',                                                                      'https://image.tmdb.org/t/p/w300/luoKpgVwi1E5nQsi7W0UuKHu2Rq.jpg', 'series', 'picks'),
+('Inventing Anna',        2022, 'Crime · Drama',         6.8, 'Limited',    'A journalist investigates the case of Anna Delvey, who conned New York\'s elite.',                                                                             'https://image.tmdb.org/t/p/w300/71d9LwT6vhMIcwEcHuvIaEoUFzl.jpg', 'series', 'picks'),
+('Emily in Paris',        2020, 'Comedy · Romance',      7.2, '4 Seasons',  'A driven American woman is unexpectedly recruited to work in Paris.',                                                                                          'https://image.tmdb.org/t/p/w300/qWEzANzrRRb0nkOcIKkwzfZfKUQ.jpg', 'series', 'picks'),
+('Cobra Kai',             2018, 'Drama · Action',        8.5, '6 Seasons',  '34 years after the 1984 All Valley Karate Tournament, Johnny Lawrence reopens the Cobra Kai dojo.',                                                            'https://image.tmdb.org/t/p/w300/6POBOEgGBMVsJFdMFSd1wIkAiY1.jpg', 'series', 'picks'),
+('The Umbrella Academy',  2019, 'Sci-Fi · Action',       7.9, '3 Seasons',  'Dysfunctional adopted siblings reunite to solve their father\'s mysterious death.',                                                                            'https://image.tmdb.org/t/p/w300/scZlQQqnsc1M379qB2OMj1p3m4L.jpg', 'series', 'picks'),
+('Locke & Key',           2020, 'Fantasy · Horror',      7.5, '3 Seasons',  'After their father\'s murder, a family moves to their ancestral home where they discover magical keys.',                                                       'https://image.tmdb.org/t/p/w300/9GQFQLrMJMuBOHJJJxKFZpTVbI8.jpg', 'series', 'picks'),
+
+-- ── AWARD WINNERS ──
+('Succession',            2018, 'Drama',                 9.0, '4 Seasons',  'A dysfunctional family controls one of the biggest media conglomerates. Based on the Roy family.',                                                             'https://image.tmdb.org/t/p/w300/e2X8dX5a9Z8d4fOSEeNzKZPNBoO.jpg', 'series', 'awards'),
+('Unorthodox',            2020, 'Drama',                 8.0, 'Limited',    'A young Jewish woman flees her ultra-Orthodox community in Brooklyn.',                                                                                          'https://image.tmdb.org/t/p/w300/vPnZiMpLv2zFzXTVdDz6RnFxVE7.jpg', 'series', 'awards'),
+('Halston',               2021, 'Biography · Drama',     6.7, 'Limited',    'Fashion designer Roy Halston Frowick rises to fame in 1970s New York.',                                                                                        'https://image.tmdb.org/t/p/w300/lV33K9SXLTVm2L6g1W4p7V0sYxL.jpg', 'series', 'awards'),
+('The Haunting of Hill House', 2018, 'Horror',           8.6, '1 Season',   'Siblings who grew up in a haunted house are haunted by the events years later.',                                                                               'https://image.tmdb.org/t/p/w300/dwumCGaAThUMbFjHYMC7NciJEBt.jpg', 'series', 'awards'),
+('Mindhunter',            2017, 'Crime · Thriller',      8.6, '2 Seasons',  'FBI agents develop modern serial killer profiling techniques.',                                                                                                 'https://image.tmdb.org/t/p/w300/fxinRSkMbOuToFvb1MeGmKjQMzY.jpg', 'series', 'awards'),
+('Peaky Blinders',        2013, 'Crime · Drama',         8.8, '6 Seasons',  'A gangster family epic set in 1919 Birmingham, England.',                                                                                                      'https://image.tmdb.org/t/p/w300/vUUqzWa2LnHIVqkaKVn3nyfVnBL.jpg', 'series', 'awards');
+
+-- ── Demo user (password = "password123")
+INSERT INTO users (email, password_hash, full_name, plan) VALUES
+('demo@netflux.com', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'Demo User', 'premium');
+
+-- Demo profile for demo user
+INSERT INTO profiles (user_id, name, avatar_seed) VALUES (1, 'Demo', 'netflux');
