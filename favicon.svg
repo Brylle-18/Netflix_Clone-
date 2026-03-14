@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="5" fill="#141414"/>
+  <text x="50%" y="51%" dominant-baseline="central" text-anchor="middle"
+        font-family="Arial Black, Arial, sans-serif"
+        font-size="22" font-weight="900" fill="#e50914">N</text>
+</svg>

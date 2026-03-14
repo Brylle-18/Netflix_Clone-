@@ -17,6 +17,7 @@ $user = currentUser();
   <title>Netflux — Watch Anywhere</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="/Netflix_Clone--main/favicon.svg" />
   <link rel="stylesheet" href="Styles.css" />
 
   <!-- Pass PHP session data to JavaScript -->
@@ -81,11 +82,11 @@ $user = currentUser();
       <div class="hero-gradient"></div>
       <div class="hero-grid"></div>
       <div class="floating-cards">
-        <div class="fc fc1"><img src="https://image.tmdb.org/t/p/w300/q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg" alt=""/></div>
-        <div class="fc fc2"><img src="https://image.tmdb.org/t/p/w300/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg" alt=""/></div>
-        <div class="fc fc3"><img src="https://image.tmdb.org/t/p/w300/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg" alt=""/></div>
-        <div class="fc fc4"><img src="https://image.tmdb.org/t/p/w300/1g0dhYtq4irTY1GPXvft6k4YLjm.jpg" alt=""/></div>
-        <div class="fc fc5"><img src="https://image.tmdb.org/t/p/w300/velWPhVR7vmA7GaHF2hgPEFGMnr.jpg" alt=""/></div>
+        <div class="fc fc1"><img src="https://media.themoviedb.org/t/p/w300/q6y0Go1tsGEsmtFryDOJo3dEmqu.jpg" alt=""/></div>
+        <div class="fc fc2"><img src="https://media.themoviedb.org/t/p/w300/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg" alt=""/></div>
+        <div class="fc fc3"><img src="https://media.themoviedb.org/t/p/w300/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg" alt=""/></div>
+        <div class="fc fc4"><img src="https://media.themoviedb.org/t/p/w300/1g0dhYtq4irTY1GPXvft6k4YLjm.jpg" alt=""/></div>
+        <div class="fc fc5"><img src="https://media.themoviedb.org/t/p/w300/velWPhVR7vmA7GaHF2hgPEFGMnr.jpg" alt=""/></div>
       </div>
     </div>
     <div class="hero-content">
@@ -144,11 +145,11 @@ $user = currentUser();
         <p>An epic tale of warriors, kings, and betrayal set in medieval England. 5 Seasons of edge-of-your-seat drama.</p>
         <div class="featured-actions">
           <button class="btn-primary sm" onclick="showModal('The Last Kingdom','Historical · Drama · 2015','5 Seasons','An epic tale of warriors, kings, and betrayal set in medieval England.')">▶ Watch Now</button>
-          <button class="btn-ghost sm" onclick="toggleWatchlist(this, null)">+ My List</button>
+          <button class="btn-ghost sm" onclick="toggleWatchlistCard(this, null)">+ My List</button>
         </div>
       </div>
       <div class="featured-img">
-        <img src="https://image.tmdb.org/t/p/w500/jsCsKKr7jwFxdkuUiAcEMlPmU5.jpg" alt="The Last Kingdom" onerror="this.style.display='none'"/>
+        <img src="https://media.themoviedb.org/t/p/w500/jsCsKKr7jwFxdkuUiAcEMlPmU5.jpg" alt="The Last Kingdom" onerror="this.style.display='none'"/>
       </div>
     </div>
 
@@ -204,7 +205,8 @@ $user = currentUser();
       </div>
       <div class="modal-body">
         <div class="modal-actions">
-          <button class="btn-primary sm">▶ Play</button>
+          <button class="btn-primary sm" id="modalPlayBtn">▶ Play</button>
+          <button class="btn-secondary sm" id="modalTrailerBtn" onclick="playTrailer(this.dataset.trailerId)" style="display:none">▶ Trailer</button>
           <button class="btn-ghost sm" id="modalWatchlistBtn" onclick="toggleWatchlistModal()">+ My List</button>
           <button class="btn-ghost sm">👍 Rate</button>
         </div>

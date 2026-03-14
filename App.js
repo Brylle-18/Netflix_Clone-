@@ -87,16 +87,17 @@ async function apiSearch(query) {
 // Normalise API movie shape → same fields the render layer expects
 function normalise(m) {
   return {
-    id:       m.id,
-    title:    m.title,
-    year:     m.year,
-    genre:    m.genre,
-    rating:   m.rating,
-    seasons:  m.seasons,
-    img:      m.poster_url,
-    desc:     m.description,
-    progress: m.progress_pct,
-    inList:   m.in_watchlist,
+    id:        m.id,
+    title:     m.title,
+    year:      m.year,
+    genre:     m.genre,
+    rating:    m.rating,
+    seasons:   m.seasons,
+    img:       m.poster_url,
+    desc:      m.description,
+    progress:  m.progress_pct,
+    inList:    m.in_watchlist,
+    trailerId: m.trailer_youtube_id || null,
   };
 }
 
@@ -153,7 +154,8 @@ function createCard(item, showProgress = false) {
       item.desc,
       item.img,
       item.id,
-      item.inList || false
+      item.inList || false,
+      item.trailerId || null
     );
   });
 
@@ -207,7 +209,7 @@ function initRowScrollBtns(row) {
    UI LAYER — Modal
 ═══════════════════════════════════════════════ */
 
-function showModal(title, tags, seasons, desc, imgSrc, movieId = null, inList = false) {
+function showModal(title, tags, seasons, desc, imgSrc, movieId = null, inList = false, trailerId = null) {
   const overlay   = document.getElementById('modalOverlay');
   const titleEl   = document.getElementById('modalTitle');
   const tagsEl    = document.getElementById('modalTags');
@@ -222,6 +224,21 @@ function showModal(title, tags, seasons, desc, imgSrc, movieId = null, inList = 
     listBtn.textContent    = inList ? '✓ My List' : '+ My List';
   }
 
+  // Wire the play button to save progress for this movie
+  const playBtn = document.getElementById('modalPlayBtn');
+  if (playBtn) playBtn.onclick = movieId ? () => handlePlay(movieId) : null;
+
+  // Show / hide the trailer button depending on whether this title has a YouTube ID
+  const trailerBtn = document.getElementById('modalTrailerBtn');
+  if (trailerBtn) {
+    if (trailerId) {
+      trailerBtn.style.display = '';
+      trailerBtn.dataset.trailerId = trailerId;
+    } else {
+      trailerBtn.style.display = 'none';
+    }
+  }
+
   titleEl.textContent = title;
   descEl.textContent  = desc || 'An incredible journey awaits.';
 
@@ -234,6 +251,7 @@ function showModal(title, tags, seasons, desc, imgSrc, movieId = null, inList = 
     tagsEl.appendChild(span);
   });
 
+  // Restore poster image (clears any previously playing trailer iframe)
   if (imgSrc) {
     poster.innerHTML = `<img src="${imgSrc}" alt="${title}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML='<span style=\\'font-family:Bebas Neue;font-size:2.5rem;color:rgba(229,9,20,0.2);letter-spacing:4px;\\'>${title}</span>'"/>`;
   } else {
@@ -250,6 +268,25 @@ function closeModal(e) {
 function closeModalDirect() {
   document.getElementById('modalOverlay').classList.remove('open');
   document.body.style.overflow = '';
+  // Remove any playing iframe so trailer audio stops immediately
+  const poster = document.getElementById('modalPoster');
+  if (poster) poster.innerHTML = '';
+}
+
+/**
+ * Embed a YouTube trailer inside the modal poster area.
+ * Uses youtube-nocookie.com for privacy-enhanced mode.
+ */
+function playTrailer(trailerId) {
+  if (!trailerId) return;
+  const poster = document.getElementById('modalPoster');
+  poster.innerHTML = `
+    <iframe
+      class="trailer-iframe"
+      src="https://www.youtube-nocookie.com/embed/${trailerId}?autoplay=1&rel=0&modestbranding=1"
+      allow="autoplay; encrypted-media; fullscreen"
+      allowfullscreen
+    ></iframe>`;
 }
 
 // Close modal with Escape key
@@ -291,6 +328,11 @@ let mobileNav   = null;
 
 hamburger.addEventListener('click', () => {
   if (!mobileNav) {
+    // Use the real logout route when running under a PHP session; fall back to # otherwise
+    const logoutHref = (typeof window.NETFLUX_USER !== 'undefined')
+      ? '/Netflix_Clone--main/auth/logout.php'
+      : '#';
+
     mobileNav = document.createElement('div');
     mobileNav.className = 'mobile-nav';
     mobileNav.innerHTML = `
@@ -302,7 +344,7 @@ hamburger.addEventListener('click', () => {
       <hr style="border-color:rgba(255,255,255,0.1);margin:12px 0"/>
       <a href="#">Account</a>
       <a href="#">Help Centre</a>
-      <a href="#" style="color:#e50914">Sign Out</a>
+      <a href="${logoutHref}" style="color:#e50914">Sign Out</a>
     `;
     document.body.appendChild(mobileNav);
 
@@ -327,6 +369,31 @@ hamburger.addEventListener('click', () => {
 
 
 /* ═══════════════════════════════════════════════
+   TOAST NOTIFICATIONS
+═══════════════════════════════════════════════ */
+
+/**
+ * Show a brief non-blocking toast message.
+ * @param {string} message
+ * @param {'success'|'error'|'info'} type
+ */
+function showToast(message, type = 'success') {
+  const toast = document.createElement('div');
+  toast.className = `toast toast-${type}`;
+  toast.textContent = message;
+  document.body.appendChild(toast);
+
+  // Trigger entrance animation on next frame
+  requestAnimationFrame(() => toast.classList.add('toast-visible'));
+
+  setTimeout(() => {
+    toast.classList.remove('toast-visible');
+    toast.addEventListener('transitionend', () => toast.remove(), { once: true });
+  }, 3000);
+}
+
+
+/* ═══════════════════════════════════════════════
    WATCHLIST TOGGLE HELPERS
 ═══════════════════════════════════════════════ */
 
@@ -339,16 +406,19 @@ async function toggleWatchlistCard(btn, movieId) {
       btn.classList.remove('in-list');
       btn.textContent = '+';
       btn.title = 'Add to My List';
+      showToast('Removed from My List');
     } else {
       await apiAddToList(movieId);
       btn.classList.add('in-list');
       btn.textContent = '✓';
       btn.title = 'Remove from My List';
+      showToast('Added to My List');
     }
     // Refresh My List row
     loadMyList();
   } catch (e) {
     console.error('Watchlist error:', e.message);
+    showToast('Something went wrong', 'error');
   }
 }
 
@@ -362,20 +432,24 @@ async function toggleWatchlistModal() {
       await apiRemoveFromList(_modalMovieId);
       btn.textContent = '+ My List';
       btn.dataset.inList = '0';
+      showToast('Removed from My List');
     } else {
       await apiAddToList(_modalMovieId);
       btn.textContent = '✓ My List';
       btn.dataset.inList = '1';
+      showToast('Added to My List');
     }
     loadMyList();
   } catch (e) {
     console.error('Watchlist modal error:', e.message);
+    showToast('Something went wrong', 'error');
   }
 }
 
 /** Simulate play — saves progress to backend */
 function handlePlay(movieId) {
   const fakeProgress = Math.floor(Math.random() * 80) + 10; // 10–89%
+  showToast('Now playing…', 'info');
   apiSaveProgress(movieId, fakeProgress)
     .then(() => loadContinueWatching())
     .catch(console.error);
